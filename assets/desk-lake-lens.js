@@ -122,7 +122,7 @@ export function mountLakeLenses(hero) {
   if (!hero || !window.ResizeObserver) return;
   const controls = [...hero.querySelectorAll('.hero-actions .glass-control')];
   if (!controls.length) return;
-  const preferences = matchMedia('(prefers-reduced-transparency: reduce), (forced-colors: active)');
+  const preferences = matchMedia('(forced-colors: active)');
   const image = new Image();
   let lenses = [], scene, wallpaper = null, frame = 0, until = 0;
   const enabled = () => document.documentElement.dataset.glassTier === 'full' && !preferences.matches;

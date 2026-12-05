@@ -37,7 +37,7 @@ export function createGlassBridge(nav) {
   if (buttons.length < 2 || !svg) return null;
   const surface = svg.querySelector('.water-surface');
   const highlight = svg.querySelector('.water-glint');
-  const quiet = matchMedia('(prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (forced-colors: active)');
+  const quiet = matchMedia('(forced-colors: active)');
   const enabled = () => !quiet.matches && document.documentElement.dataset.glassTier !== 'lite';
   let holding = false, joinedAt = null, releasedAt = null, breakAt = null, frame = 0;
   let base, active, peer, lastGap, lastTime, speed = 0;
@@ -76,7 +76,7 @@ export function createGlassBridge(nav) {
     const a = capsule(rectA), b = capsule(rectB);
     const { ax, ux, uy, distance, gap } = contact(a, b);
     if (joinedAt === null) {
-      if (!holding || gap > 1) return;
+      if (!holding || gap > 8) return;
       joinedAt = lastTime = now;
       lastGap = gap;
       speed = 0;
@@ -89,9 +89,9 @@ export function createGlassBridge(nav) {
 
     const radius = Math.min(a.r, b.r);
     // A fast pull carries a little more water. Releasing lets the joint drain.
-    let limit = radius * .6 + clamp(speed * 10, 0, 4);
+    let limit = radius * .92 + clamp(speed * 10, 0, 6);
     if (!holding) limit *= 1 - .58 * clamp((now - releasedAt) / 95, 0, 1);
-    if (holding && gap <= 1) breakAt = null;
+    if (holding && gap <= 8) breakAt = null;
     if (breakAt === null && gap >= limit) breakAt = now;
     const recoil = breakAt === null ? 0 : clamp((now - breakAt) / 100, 0, 1);
     if (recoil >= 1) { clearJoin(); return; }
@@ -221,7 +221,7 @@ export function createGlassBridge(nav) {
         }
       }
       // Let the existing neck recoil until another button actually makes contact.
-      if (nearest !== peer && (joinedAt === null || closest.gap <= 1)) {
+      if (nearest !== peer && (joinedAt === null || closest.gap <= 8)) {
         if (joinedAt !== null) clearJoin();
         peer = nearest;
       }

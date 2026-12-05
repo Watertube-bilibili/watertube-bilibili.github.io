@@ -57,8 +57,8 @@ a:focus-visible, button:focus-visible { outline: 3px solid #a63c3e; outline-offs
 .hero-content { margin: clamp(32px,5.2vw,75px); color: #fffaf0; }
 .hero h1 { margin: 0; font: 600 clamp(62px,7vw,102px)/1.2 "Songti SC","Noto Serif CJK SC",SimSun,serif; letter-spacing: -.065em; text-shadow: 0 2px 8px #0d191b59; }
 .hero h1 span { display: block; margin-bottom: 8px; font-size: .37em; letter-spacing: .03em; }
-.hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: clamp(28px,3vw,44px); font-size: 15px; }
-.hero-actions .glass-control { min-height: 48px; padding-inline: 20px; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: clamp(24px,2.8vw,38px); font-size: 14px; }
+.hero-actions .glass-control { min-height: 40px; padding: .5em 15px; gap: .42em; }
 .footer a:hover, .footer button:hover, .github:hover { text-decoration: underline; }
 .footer { margin-top: 0; padding: 23px 0 30px; border-top: 1px solid #cfcabe; display: flex; justify-content: space-between; gap: 12px; align-items: center; color: #6b645b; font-size: 12px; }
 .footer b { margin-inline: 4px; }
@@ -90,8 +90,8 @@ a:focus-visible, button:focus-visible { outline: 3px solid #a63c3e; outline-offs
   .hero::before { background-position: center, 51% center; }
   .hero-content { margin: 28px 17px; }
   .hero h1 { font-size: clamp(48px,12vw,74px); }
-  .hero-actions { gap: 8px; margin-top: 27px; font-size: 13px; }
-  .hero-actions .glass-control { padding-inline: 13px; min-height: 44px; }
+  .hero-actions { gap: 7px; margin-top: 24px; font-size: 12.5px; }
+  .hero-actions .glass-control { padding: .45em 11px; min-height: 36px; }
   .footer { flex-wrap: wrap; padding-block: 16px 22px; }
   .footer nav { gap: 14px; }
 }

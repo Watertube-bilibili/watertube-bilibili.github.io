@@ -139,24 +139,10 @@ html[data-glass-tier="lite"] .glass-control {
   --glass-spot: 0;
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  html .glass-control {
-    background-color: var(--glass-solid);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-  .glass-control::after { display: none; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .glass-control { transform: none; transition: none; }
-  .glass-control::after { transition: none; }
-}
-
 @media (forced-colors: active) {
   .glass-control { color: ButtonText; background: ButtonFace; border-color: ButtonText; }
   .glass-control:focus-visible { outline-color: Highlight; }
-  .glass-control::before, .glass-control::after { display: none; }
+  .glass-control::before, .glass-control::after, .lake-rim { display: none; }
 }
 
 /* The bitmap itself is transparent outside the capsule and in the center. */
@@ -179,7 +165,7 @@ html[data-glass-tier="lite"] .glass-control {
   -webkit-tap-highlight-color: transparent;
 }
 
-@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+@media (forced-colors: active) {
   .lake-rim { display: none; }
 }
 

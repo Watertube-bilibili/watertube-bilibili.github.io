@@ -1,5 +1,5 @@
-import { createGlassBridge } from './desk-bridge.js?v=meniscus3';
-import { mountLakeLenses } from './desk-lake-lens.js';
+import { createGlassBridge } from './desk-bridge.js?v=meniscus5';
+import { mountLakeLenses } from './desk-lake-lens.js?v=meniscus5';
 
 (() => {
   "use strict";
@@ -8,9 +8,8 @@ import { mountLakeLenses } from './desk-lake-lens.js';
   if (!controls.length) return;
   const bridge = createGlassBridge(document.querySelector('.hero-actions'));
 
-  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  const reducedTransparency = matchMedia("(prefers-reduced-transparency: reduce)");
-  const enhancedLight = () => document.documentElement.dataset.glassTier !== "lite" && !reducedTransparency.matches;
+  const forcedColors = matchMedia("(forced-colors: active)");
+  const enhancedLight = () => document.documentElement.dataset.glassTier !== "lite" && !forcedColors.matches;
   let held = null;
   let ignoreClickOn = null;
 
@@ -59,10 +58,9 @@ import { mountLakeLenses } from './desk-lake-lens.js';
     if (!held.dragged && distance < 7) return;
     held.dragged = true;
     control.dataset.glassDrag = "";
-    if (reducedMotion.matches) return;
 
     // Increasing resistance limits the total travel in every direction.
-    const resistance = 38 * (1 - Math.exp(-distance / 67)) / (distance || 1);
+    const resistance = 54 * (1 - Math.exp(-distance / 78)) / (distance || 1);
     let x = held.x + dx * resistance, y = held.y + dy * resistance;
     if (bridge) [x, y] = bridge.move(x, y);
     control.style.setProperty("--glass-x", x + "px");
