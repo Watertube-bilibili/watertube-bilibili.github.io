@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>我会滑，真的 · First Tracks</title>
+<style>
+body{margin:0 auto;max-width:1920px;text-align:center;font:17px system-ui}
+video{display:block;width:100%;max-height:calc(100svh - 76px);aspect-ratio:16/9;background:#000}
+p{margin:14px 0}button,a{font:inherit}button{padding:6px 12px}a{margin:0 8px}
+</style>
+<video id="player" controls playsinline preload="metadata" aria-label="我会滑，真的"></video>
+<p><button id="get" type="button">下载原片 · 1080p 60帧 · 158 MB</button>
+<a id="save" hidden>保存 MP4</a><button id="share" type="button" hidden>分享 / 存储视频</button></p>
+<noscript>请打开 JavaScript 以播放和下载原片。</noscript>
+<script src="parts.js"></script>
+<script>
+const player=document.getElementById('player'), button=document.getElementById('get');
+const save=document.getElementById('save'), send=document.getElementById('share');
+let busy=false, file, mediaURL;
+const pieces=[];
+async function assemble(autoSave){
+  if(busy||file)return;
+  busy=true;
+  button.disabled=true;
+  let idx=0, failed=false;
+  function progress(){
+    const loaded=pieces.reduce((sum,b)=>sum+(b?b.size:0),0);
+    button.textContent=(autoSave?'正在下载 ':'正在加载原片 ')+Math.floor(100*loaded/total)+'%';
+  }
+  progress();
+  async function next(){
+    while(idx<parts.length&&!failed){
+      const i=idx++;
+      if(pieces[i])continue;
+      try{pieces[i]=await getPart(i);progress()}catch(e){failed=true}
+    }
+  }
+  try{
+    await Promise.all([next(),next(),next(),next()]);
+    if(failed)throw Error('transfer');
+    file=new File(pieces,fileName,{type:'video/mp4'});
+    if(file.size!==total)throw Error('length');
+    pieces.length=0;
+    mediaURL=URL.createObjectURL(file);
+    save.href=mediaURL;
+    save.download=fileName;
+    button.hidden=true;
+    save.hidden=false;
+    if(!player.getAttribute('src')||player.error)player.src=mediaURL;
+    try{send.hidden=!navigator.canShare?.({files:[file]})}catch{}
+    if(autoSave)save.click();
+  }catch{
+    file=null;button.textContent='网络中断，点此续传';button.disabled=false;
+  }finally{busy=false}
+}
+button.onclick=()=>assemble(true);
+send.onclick=async()=>{try{await navigator.share({files:[file]})}catch(e){if(e.name!=='AbortError')send.hidden=true}};
+(async()=>{
+  try{
+    const sw=navigator.serviceWorker;
+    const timeout=new Promise((_,reject)=>setTimeout(reject,5500));
+    const setup=(async()=>{
+      await sw.register('./stream.js',{scope:'./',updateViaCache:'none'});
+      await sw.ready;
+      if(!sw.controller)await new Promise(resolve=>sw.addEventListener('controllerchange',resolve,{once:true}));
+    })();
+    await Promise.race([setup,timeout]);
+    if(!sw.controller)throw Error('no worker');
+    player.onerror=()=>{
+      player.onerror=null;
+      if(mediaURL)player.src=mediaURL;
+      else assemble(false);
+    };
+    player.src=mediaURL||fileName;
+  }catch{await assemble(false)}
+})();
+</script>
+</html>
