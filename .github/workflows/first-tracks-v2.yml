@@ -1,0 +1,27 @@
+name: Publish verified First Tracks MP4
+on:
+  push:
+    branches: ['publish/first-tracks-v2-79e2afc2']
+    paths: ['.github/workflows/first-tracks-v2.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Get the original movie parts
+        uses: actions/checkout@v4
+        with:
+          ref: 79e2afc25d2715e90aa356e0e8c83b6f460ba1e7
+          sparse-checkout: gaifen/data
+          persist-credentials: false
+      - name: Join the unmodified MP4 and verify SHA-256
+        run: |
+          cat gaifen/data/{00..37}.bin > First_Tracks_v2.mp4
+          echo 'dc81da9c148bcbf3143d3823883a92e2ee59b43e7a3c320398b5c8e2d8c120dc  First_Tracks_v2.mp4' | sha256sum --check -
+      - name: Publish the original movie for direct downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create first-tracks-v2 First_Tracks_v2.mp4 --repo "$GITHUB_REPOSITORY" --target 79e2afc25d2715e90aa356e0e8c83b6f460ba1e7 --latest=false --title 'First Tracks · 我会滑，真的 · 1080p60' --notes '第一人称粉雪速降第二版。34 秒，1920 × 1080，60 fps，AAC 立体声。原始 MP4，157,517,045 字节。'
