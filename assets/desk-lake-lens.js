@@ -36,7 +36,7 @@ function makeLens(control, density) {
       // A slim directional caustic follows the curvature at the lens rim.
       const lit = .55 - .25 * nx - .3 * ny;
       shine.push(46 * lit * Math.exp(-Math.pow((depth / density - 2) / 2.2, 2)));
-      output.data[index + 3] = Math.round(230 * Math.min(depth, 1) * Math.min((bevel - depth) / (2 * density), 1));
+      output.data[index + 3] = Math.round(230 * Math.min(depth, 1) * curve);
     }
   }
   control.prepend(canvas);

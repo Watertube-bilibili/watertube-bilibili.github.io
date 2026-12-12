@@ -1,5 +1,5 @@
 import { createGlassBridge } from './desk-bridge.js?v=meniscus5';
-import { mountLakeLenses } from './desk-lake-lens.js?v=meniscus5';
+import { mountLakeLenses } from './desk-lake-lens.js?v=shore';
 
 (() => {
   "use strict";

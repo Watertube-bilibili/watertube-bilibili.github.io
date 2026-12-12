@@ -195,7 +195,7 @@ function mount() {
     if (!containsFiles(event)) return;
     event.preventDefault();
     dragDepth++;
-    if (!document.querySelector('dialog[open]')) hero.classList.add('wallpaper-drop');
+    hero.classList.add('wallpaper-drop');
   });
   document.addEventListener('dragover', event => {
     if (!containsFiles(event)) return;
@@ -211,7 +211,7 @@ function mount() {
     hero.classList.remove('wallpaper-drop');
     if (!containsFiles(event)) return;
     event.preventDefault();
-    if (!document.querySelector('dialog[open]')) choose(event.dataTransfer.files);
+    choose(event.dataTransfer.files);
   });
 }
 
