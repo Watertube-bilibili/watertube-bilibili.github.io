@@ -161,28 +161,26 @@ a:focus-visible, button:focus-visible, input:focus-visible {
 .entry:last-child { border-bottom: 0; }
 .entry:target { outline: 2px solid #b4aa63; outline-offset: 3px; }
 .group, .entry, #videos-title { scroll-margin-top: 10px; }
-.thumbnail, .app-icon {
-  display: grid;
-  place-items: center;
-  overflow: hidden;
+.thumbnail {
   width: 76px;
-  height: 68px;
-  border: 1.5px solid #617780;
-  background: #e8e2d6;
-}
-.thumbnail img, .thumbnail svg, .app-icon img {
-  display: block;
-  width: 100%;
-  height: 100%;
+  height: 76px;
   object-fit: cover;
+  border: 1px solid var(--line);
 }
-.thumb-rainbow-jelly-lego { background: #e4edd2; }
-.thumb-rainbow-jelly { background: #e6e3f0; }
-.thumb-junior-physics-lab { background: #27637e; }
-.thumb-rainbow-jelly svg, .thumb-junior-physics-lab svg { width: 80%; }
-.thumb-neon-coast { background: #142637; }
-.thumb-neon-coast img { width: 80%; height: 80%; object-fit: contain; }
+.app-icon {
+  width: min(100%, 64px);
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  justify-self: center;
+}
+/* The original navy kitten is transparent and needs a light surface at night. */
+[data-scene="night"] #cute-clash .app-icon {
+  background: #fffdf5;
+  border-radius: 50%;
+}
 .entry-copy { min-width: 0; }
+.entry-copy:first-child { grid-column: 1 / 3; }
 .kind { display: block; margin-bottom: 4px; color: #486270; font-size: 11px; font-weight: 650; }
 .entry h3 {
   margin: 0;
@@ -208,12 +206,6 @@ a:focus-visible, button:focus-visible, input:focus-visible {
 .open:active, .download:active, .index a:active, .index button:active { transform: translate(1px, 1px); box-shadow: none; }
 .open .ico, .download .ico { width: 15px; height: 15px; }
 .app-entry { grid-template-columns: 50px minmax(0, 1fr) fit-content(340px); }
-.app-icon { width: 48px; height: 48px; border-color: #577178; background: #e8ead8; color: #365e63; }
-.app-icon .ico { width: 27px; height: 27px; }
-.tone-folder, .tone-link { background: #d2eaea; }
-.tone-clock, .tone-signal { background: #dce9c8; }
-.tone-cat, .tone-film { background: #e5daf0; color: #534167; }
-.tone-cut, .tone-bell { background: #ffdfbf; color: #6b4538; }
 .footer {
   display: flex;
   align-items: center;
@@ -268,7 +260,6 @@ a:focus-visible, button:focus-visible, input:focus-visible {
   .entry { grid-template-columns: 60px minmax(0, 1fr) fit-content(260px); gap: 14px; }
   .thumbnail { width: 60px; height: 58px; }
   .app-entry { grid-template-columns: 44px minmax(0, 1fr) fit-content(260px); }
-  .app-icon { width: 43px; height: 43px; }
   .entry-actions { max-width: 260px; }
 }
 @media (max-width: 650px) {
@@ -291,6 +282,7 @@ a:focus-visible, button:focus-visible, input:focus-visible {
   .thumbnail, .app-icon { align-self: start; width: 47px; height: 47px; }
   .entry p { font-size: 13px; }
   .entry-actions { grid-column: 2; max-width: none; justify-content: flex-start; }
+  .entry-copy:first-child + .entry-actions { grid-column: 1 / -1; }
   .open, .download { min-height: 42px; }
 }
 @media (max-width: 375px) {
