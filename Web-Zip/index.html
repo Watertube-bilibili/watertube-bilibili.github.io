@@ -74,6 +74,7 @@
             <label>压缩包名称<span class="input-group"><input id="name" type="text" maxlength="128" autocomplete="off" placeholder="Archive"><strong id="suffix">.zip</strong></span></label>
             <label>输出格式<select id="format">
               <option value="zip">ZIP</option>
+              <option value="tar.zst">TAR.ZST</option>
               <option value="7z">7Z</option>
               <option value="tar">TAR</option>
               <option value="tar.gz">TAR.GZ</option>
@@ -88,6 +89,10 @@
               <option value="store">仅打包</option>
             </select></label>
           </div>
+          <p id="format-hint" class="hint" hidden>
+            <span id="format-tip"></span>
+            <button type="button" class="subtle" id="suggestion" hidden></button>
+          </p>
           <div class="row final-row">
             <div id="encryption">
               <label class="check-label"><input type="checkbox" id="encrypt">设置密码</label>
@@ -117,7 +122,8 @@
           <div class="big-icon success"><svg><use href="#ico-check"/></svg></div>
           <h2>压缩完成</h2>
           <p id="archive-name"></p>
-          <p id="stats"></p>
+          <p id="stats"><strong id="size-change"></strong> <span id="timing"></span></p>
+          <p id="size-note" class="hint" hidden></p>
           <div class="actions">
             <button class="button" id="adjust">返回调整</button>
             <button class="button primary" id="download"><svg><use href="#ico-download"/></svg>下载压缩包</button>
@@ -156,8 +162,10 @@
     <div class="row"><h2 id="help-title">使用帮助</h2><button class="icon-button" data-close aria-label="关闭"><svg><use href="#ico-close"/></svg></button></div>
     <h3>如何压缩文件？</h3>
     <p>拖入文件或文件夹，选择格式和压缩等级，再点「开始压缩」。完成后点击下载。ZIP 可以设置 AES-256 密码，请妥善保管。部分系统自带的解压工具无法打开加密 ZIP。</p>
+    <h3>怎样压得更快、更小？</h3>
+    <p>日常分享可选 ZIP「标准」。赶时间可选「快速」，希望尽量缩小体积可选「高压缩」，耗时会更长。源码、日志等含大量相似内容的文件夹，可以用 TAR.ZST 整包压缩。JPEG、MP4 和已有压缩包通常很难再缩小，用 ZIP「仅打包」最快。</p>
     <h3>支持哪些格式？</h3>
-    <p>压缩和解压均支持 ZIP、7Z、TAR、TAR.GZ、TAR.XZ、TAR.BZ2 和 GZ。GZ 适合单个文件，TAR 仅打包。还可解压普通 RAR、XZ 和 BZ2 文件。暂不支持分卷、加密 RAR 和加密 7Z。</p>
+    <p>压缩和解压均支持 ZIP、7Z、TAR、TAR.ZST、TAR.GZ、TAR.XZ、TAR.BZ2 和 GZ。GZ 适合单个文件，TAR 仅打包。还可解压普通 RAR、ZST、XZ 和 BZ2 文件。暂不支持分卷、加密 RAR 和加密 7Z。</p>
     <h3>如何保存解压后的文件？</h3>
     <p>一次打开一个压缩包。点列表里的下载图标可以保存单个文件。支持文件夹写入的浏览器可保留目录结构，其他浏览器会依次下载多个文件，可能需要允许多文件下载。仅保留普通文件，不含空文件夹或链接。</p>
     <h3>文件大小有限制吗？</h3>

@@ -2,8 +2,8 @@
 export const MAX_FILES = 5000
 export const MAX_INPUT = 256 * 1024 * 1024
 export const MAX_OUTPUT = 512 * 1024 * 1024
-export const formats = ['zip', '7z', 'tar', 'tar.gz', 'tar.bz2', 'tar.xz', 'gz']
-export const archiveTypes = '.zip,.7z,.tar,.tgz,.tbz,.tbz2,.txz,.gz,.bz2,.xz,.rar'
+export const formats = ['zip', '7z', 'tar', 'tar.gz', 'tar.zst', 'tar.bz2', 'tar.xz', 'gz']
+export const archiveTypes = '.zip,.7z,.tar,.tgz,.tbz,.tbz2,.txz,.gz,.bz2,.xz,.zst,.tzst,.rar'
 
 export function sizeOf(bytes) {
   const units = ['B', 'KiB', 'MiB', 'GiB']

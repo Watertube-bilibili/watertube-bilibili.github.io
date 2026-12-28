@@ -167,7 +167,11 @@ footer i { height: 13px; }
   margin-bottom: 9px;
 }
 .big-icon.success { background: #85e4b0; }
-#stats { font-variant-numeric: tabular-nums; }
+#stats { display: grid; gap: 4px; font-variant-numeric: tabular-nums; }
+#size-change { font-size: 19px; color: var(--ink); }
+.stage .hint { font-size: 14px; text-wrap: pretty; }
+#format-hint { margin: -7px 0 -5px; }
+#suggestion { font-size: inherit; min-height: 28px; text-decoration: underline; text-underline-offset: 3px; }
 #key { width: min(100%, 290px); }
 #alert {
   font-size: 15px; margin: 15px 0 0; border-radius: 9px; padding: 11px 14px;
@@ -187,7 +191,7 @@ footer i { height: 13px; }
   overflow: auto; border: 1.5px solid var(--soft); border-radius: 12px;
   scrollbar-width: thin; overscroll-behavior: contain;
 }
-li { display: flex; align-items: center; padding: 8px 12px; gap: 11px; font-size: 15px; }
+li { display: flex; align-items: center; padding: 8px 12px; gap: 11px; font-size: 15px; content-visibility: auto; contain-intrinsic-height: auto 36px; }
 li + li { border-top: 1px solid var(--soft); }
 li > svg { color: var(--accent); width: 20px; height: 20px; }
 li span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

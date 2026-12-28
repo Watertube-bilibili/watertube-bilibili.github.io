@@ -1,12 +1,14 @@
 import { MAX_FILES, MAX_OUTPUT, Paths, checkInput, formats, safePath, totalSize } from '../files.js'
 
+import { batches } from './batch.js'
+
 const MiB = 1024 * 1024
 const tooLarge = '解压结果超过 512 MiB，已停止处理。'
 const broken = '无法读取压缩包。请检查文件是否完整，格式是否受支持。'
 const compressed = '暂不支持加密的 7Z 或 RAR 文件，请使用本地解压软件。'
 const invalidSize = '数据大小不符，压缩包可能已损坏。'
 const outOfMemory = '设备可用内存不足，请减小文件或分批处理。'
-const zipConfig = { useWebWorkers: false, useCompressionStream: false }
+const zipConfig = { useWebWorkers: false, useCompressionStream: true }
 
 function results() {
   const names = new Paths()
@@ -35,11 +37,12 @@ async function zipLibrary() {
   return zip
 }
 
-async function packZip({ files, password, level }, progress) {
+async function packEncryptedZip({ files, password, level }, progress) {
   const zip = await zipLibrary()
   const writer = new zip.ZipWriter(new zip.BlobWriter('application/zip'), {
     level: { store: 0, fast: 1, normal: 6, high: 9 }[level],
-    ...(password && { password, encryptionStrength: 3 }),
+    password, encryptionStrength: 3, extendedTimestamp: false,
+    useCompressionStream: level === 'normal',
   })
   const total = totalSize(files)
   let done = 0
@@ -125,17 +128,19 @@ async function packOther({ files, format, level }, progress) {
   const lib = await loadEngine({ onChunk: data => chunks.push(data) })
   // LZMA levels above six can require hundreds of MiB of dictionary memory.
   const lzma = format === '7z' || format === 'tar.xz'
-  const value = { fast: '1', normal: lzma ? '4' : '6', high: lzma ? '6' : '9' }[level] || '4'
+  const preset = format === 'tar.zst' ? { fast: '1', normal: '4', high: '12' }
+    : { fast: '1', normal: lzma ? '4' : '6', high: lzma ? '6' : '9' }
+  const value = preset[level] || '4'
   const fail = () => { throw new Error('无法生成压缩包，请尝试其他格式或减小文件。') }
   if (lib.ccall('open_writer', 'number', ['string', 'string'], [format, value])) fail()
   const buf = allocate(lib, MiB)
   const total = totalSize(files)
   let done = 0
-  for (const { path, file } of files) {
+  for await (const { path, file, bytes: input } of batches(files)) {
     if (lib.ccall('start_file', 'number', ['string', 'number', 'number'],
       [path, file.size, Math.floor(file.lastModified / 1000)])) fail()
     for (let pos = 0; pos < file.size; pos += MiB) {
-      const bytes = new Uint8Array(await file.slice(pos, pos + MiB).arrayBuffer())
+      const bytes = input ? input.subarray(pos, pos + MiB) : new Uint8Array(await file.slice(pos, pos + MiB).arrayBuffer())
       lib.HEAPU8.set(bytes, buf)
       if (lib._write_chunk(buf, bytes.length) !== bytes.length) fail()
       done += bytes.length
@@ -153,7 +158,8 @@ async function unpackOther(file, progress) {
   const input = allocate(lib, file.size)
   const buf = allocate(lib, MiB)
   const out = results()
-  const raw = /\.(gz|bz2|xz)$/i.test(file.name) && !/\.tar\./i.test(file.name)
+  const raw = /\.(gz|bz2|xz|zst)$/i.test(file.name) && !/\.tar\.(gz|bz2|xz|zst)$/i.test(file.name)
+  const rawName = raw ? file.name.replace(/\.[^.]+$/, '') : ''
   const fail = () => {
     const error = lib.ccall('error_text', 'string', [], [])
     if (/encrypt|password|passphrase/i.test(error)) throw new Error(compressed)
@@ -169,9 +175,13 @@ async function unpackOther(file, progress) {
       if (++count > MAX_FILES * 3) throw new Error('压缩包内的条目过多。')
       if (type === -2) throw new Error(compressed)
       if (type < 0) fail()
+      if (type === 3) {
+        out.add(rawName, new Blob())
+        break
+      }
       if (type !== 1) continue
       const name = lib.ccall('entry_name', 'string', [], [])
-      const path = safePath(name || (raw ? file.name.replace(/\.(gz|bz2|xz)$/i, '') : ''))
+      const path = safePath(name || rawName)
       const size = lib._entry_size()
       out.check(Math.max(0, size))
       let length = 0
@@ -202,7 +212,13 @@ export async function pack(task, progress = () => {}) {
   if (format === 'gz' && files.length !== 1) throw new Error('GZ 仅支持单个文件，多文件请选择 TAR.GZ。')
   checkInput(files.length, totalSize(files))
   for (const item of files) item.path = safePath(item.path)
-  return format === 'zip' ? packZip(task, progress) : packOther(task, progress)
+  if (task.password && format !== 'zip') throw new Error('只有 ZIP 支持设置压缩密码。')
+  if (task.password) return packEncryptedZip(task, progress)
+  if (format === 'zip' || format === 'gz') {
+    const { packDeflate } = await import('./zip.js')
+    return packDeflate(task, progress)
+  }
+  return packOther(task, progress)
 }
 
 export async function unpack(task, progress = () => {}) {

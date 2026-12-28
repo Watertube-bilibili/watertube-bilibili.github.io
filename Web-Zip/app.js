@@ -165,6 +165,7 @@ function settings() {
     $('name').value = defaultName(pack.files, format)
   const zip = format === 'zip'
   $('suffix').textContent = '.' + format
+  $('format').disabled = $('encrypt').checked
   $('encryption').hidden = !zip
   $('password').hidden = !zip || !$('encrypt').checked
   $('level-label').hidden = format === 'tar'
@@ -177,7 +178,47 @@ function settings() {
     $('suffix').textContent = '.tar.gz'
     notice('GZ 只能压缩一个文件，已切换为 TAR.GZ。')
   }
+  formatHint()
 }
+
+// File extensions only inform the hint. The encoder samples the actual data.
+function formatHint() {
+  const format = $('format').value
+  const level = $('level').value
+  const button = $('suggestion')
+  button.hidden = true
+  let tip = ''
+  if ($('encrypt').checked) {
+    tip = '密码保护仅支持 ZIP。取消「设置密码」后可切换格式。'
+  } else if (format === 'tar.zst') {
+    tip = '整包压缩，适合相似文件。请用 Web Zip 或支持 Zstandard 的工具解压。'
+  } else if (format === 'tar' || level === 'store') {
+    tip = '仅打包速度快，文件体积会略有增加。'
+  } else if (format === 'zip' && pack.files.length && pack.files.every(({ path }) =>
+    /\.(jpe?g|png|webp|heic|avif|mp[34]|webm|mkv|mov|zip|7z|rar|gz|xz|zst)$/i.test(path))) {
+    tip = '这类文件通常很难再缩小。'
+    button.dataset.action = 'store'
+    button.textContent = '改为仅打包'
+    button.hidden = false
+  } else if (format === 'zip' && pack.files.length > 1) {
+    tip = '如果文件内容相似，整包压缩通常更小。'
+    button.dataset.action = 'tar.zst'
+    button.textContent = '改用 TAR.ZST'
+    button.hidden = false
+  } else if (level === 'high') {
+    tip = '高压缩需要更多时间，实际节省的空间取决于文件内容。'
+  }
+  $('format-tip').textContent = tip
+  $('format-hint').hidden = !tip
+}
+$('suggestion').onclick = () => {
+  const action = $('suggestion').dataset.action
+  const control = action === 'store' ? $('level') : $('format')
+  control.value = action
+  settings()
+  control.focus()
+}
+$('level').onchange = formatHint
 $('format').onchange = () => { notice(); settings() }
 $('encrypt').onchange = () => {
   settings()
@@ -293,6 +334,7 @@ $('key').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) unlock() }
 
 function run(task) {
   const current = begin(task.mode === 'pack' ? '正在压缩' : '正在解压')
+  const started = performance.now()
   try {
     const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
     current.worker = worker
@@ -305,7 +347,7 @@ function run(task) {
         failed(new Error(data.message))
       } else {
         stop()
-        if (mode === 'pack') packed(data.result)
+        if (mode === 'pack') packed(data.result, performance.now() - started)
         else extracted(data.result)
       }
     }
@@ -316,12 +358,21 @@ function run(task) {
   } catch (error) { failed(error) }
 }
 
-function packed(result) {
+function packed(result, duration) {
   pack.result = result
   $('archive-name').textContent = pack.title
   const before = totalSize(pack.files)
-  const saved = before ? Math.round((1 - result.size / before) * 100) : 0
-  $('stats').textContent = sizeOf(before) + ' → ' + sizeOf(result.size) + (saved > 0 ? ' · 节省 ' + saved + '%' : '')
+  const saved = before - result.size
+  const ratio = before ? Math.abs(saved) * 100 / before : 0
+  const change = !before ? '' : !saved ? '大小不变 · ' :
+    (saved > 0 ? '节省' : '增加') + (ratio < 0.1 ? '不足 0.1' : ' ' + ratio.toFixed(1)) + '% · '
+  const elapsed = duration < 1000 ? Math.round(duration) + ' 毫秒' : (duration / 1000).toFixed(2) + ' 秒'
+  $('size-change').textContent = sizeOf(before) + ' → ' + sizeOf(result.size)
+  $('timing').textContent = change + '用时 ' + elapsed
+  const stored = $('format').value === 'tar' || $('level').value === 'store'
+  $('size-note').hidden = !stored && saved > before * 0.02
+  $('size-note').textContent = stored ? '仅打包保留原始数据，目录信息会占用少量空间。'
+    : '小文件和已压缩的内容通常很难再缩小，压缩包本身也需要少量空间。'
   $('password').value = ''
   stage('complete')
 }

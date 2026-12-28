@@ -13,23 +13,39 @@ export function droppedItems(transfer) {
 export async function collect(roots, signal) {
   const files = []
   let size = 0
-  async function visit(item, prefix) {
-    signal.throwIfAborted()
-    if (item.isDirectory) {
-      const reader = item.createReader()
-      for (;;) {
-        const batch = await new Promise((ok, fail) => reader.readEntries(ok, fail))
-        if (!batch.length) break
-        for (const child of batch) await visit(child, prefix + item.name + '/')
+  // Batch adjacent file handles, keeping traversal order and just one
+  // outstanding directory reader. Chrome may return only 100 entries at once.
+  async function visit(items, prefix) {
+    for (let index = 0; index < items.length;) {
+      signal.throwIfAborted()
+      const item = items[index]
+      if (item.isDirectory) {
+        index++
+        const subdir = safePath(prefix + item.name) + '/'
+        const reader = item.createReader()
+        for (;;) {
+          const batch = await new Promise((ok, fail) => reader.readEntries(ok, fail))
+          signal.throwIfAborted()
+          if (!batch.length) break
+          await visit(batch, subdir)
+        }
+        continue
       }
-    } else {
-      const file = item.isFile ? await new Promise((ok, fail) => item.file(ok, fail)) : item
-      size += file.size
-      checkInput(files.length + 1, size)
-      files.push({ file, path: safePath(file.webkitRelativePath || prefix + file.name) })
+      const batch = []
+      while (index < items.length && !items[index].isDirectory && batch.length < 48) {
+        const entry = items[index++]
+        batch.push(entry.isFile ? new Promise((ok, fail) => entry.file(ok, fail)) : entry)
+      }
+      const results = await Promise.all(batch)
+      signal.throwIfAborted()
+      for (const file of results) {
+        size += file.size
+        checkInput(files.length + 1, size)
+        files.push({ file, path: safePath(file.webkitRelativePath || prefix + file.name) })
+      }
     }
   }
-  for (const root of roots) await visit(root, '')
+  await visit(roots, '')
   if (!files.length) throw new Error('没有找到可处理的文件，请检查文件夹是否为空。')
   return files
 }
