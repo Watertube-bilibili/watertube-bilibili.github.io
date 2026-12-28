@@ -368,6 +368,9 @@ summary::before { content: ""; width: 1px; height: 15px; background: #ffffff61; 
   .custom #edition-dialog { bottom: calc(var(--bottom) + 58px); }
 }
 @media (max-width: 370px) {
+  .brand { font-size: 5.2vw; gap: 1.6vw; }
+  .links { gap: 0; }
+  #scene-toggle { width: 10vw; min-height: 10vw; margin-left: 0; }
   .hero-actions { gap: 10px; }
   .glass-control { padding-inline: .85em; }
   .footer > [data-pick-wallpaper] { font-size: 0; }
