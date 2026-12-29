@@ -54,7 +54,9 @@ def probe(path, video, sound, width, height, fps):
     assert abs(float(data['format']['duration']) - 40) < .15, data['format']
     num, den = map(int, v['avg_frame_rate'].split('/'))
     assert abs(num / den - fps) < .1, (num, den)
-    run(['ffmpeg', '-v', 'error', '-xerror', '-i', path, '-map', '0', '-f', 'null', '-'], check=True)
+    decoded = run(['ffmpeg', '-v', 'error', '-xerror', '-i', path, '-map', '0', '-f', 'null', '-'],
+                  check=True, capture_output=True)
+    assert not decoded.stderr, decoded.stderr[:500]
 
 
 def exercise(browser, url, folder, portable):

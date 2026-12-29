@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dimensions, videoRate, timecode } from '../engine/video-options.js'
-import { videoMetadata } from '../engine/video-encoder.js'
+import { affectedBackend, videoConfig, videoMetadata, opusDuration } from '../engine/video-encoder.js'
 import { Pages } from '../engine/pages.js'
 import { readFileSync } from 'node:fs'
 
@@ -62,4 +62,26 @@ test('normalize WebKit unspecified color fields without changing valid values or
   assert.equal(meta.decoderConfig.colorSpace.primaries, 'unspecified')
   assert.equal(videoMetadata(fixed), fixed)
   assert.equal(videoMetadata(undefined), undefined)
+})
+
+test('the VPx rate workaround is scoped to the tested Linux WebKit build', () => {
+  const nav = { vendor: 'Apple Computer, Inc.', platform: 'Linux x86_64', userAgent: 'Version/26.5 Safari/605.1.15' }
+  assert.ok(affectedBackend(nav))
+  for (const change of [{ vendor: 'Google Inc.' }, { platform: 'MacIntel' }, { platform: 'iPhone' },
+    { userAgent: 'Version/27.0 Safari/605.1.15' }]) assert.ok(!affectedBackend({ ...nav, ...change }))
+  const cfg = Object.freeze({ codec: 'vp09.00.30.08', bitrate: 600000, framerate: 24 })
+  assert.equal(videoConfig(cfg).bitrate, 25000)
+  assert.equal(videoConfig({ ...cfg, codec: 'vp8', framerate: 15 }).bitrate, 40000)
+  assert.equal(videoConfig({ ...cfg, framerate: undefined }).bitrate, 20000)
+  for (const codec of ['avc1.42001f', 'av01.0.04M.08', 'hvc1.1.6.L93.B0']) {
+    const other = { ...cfg, codec }
+    assert.equal(videoConfig(other), other)
+  }
+})
+
+test('Opus packets follow their TOC frame duration even with repeated PCM timestamps', () => {
+  for (const [bytes, us] of [[[252], 20000], [[248], 20000], [[249], 40000], [[250], 40000],
+    [[251, 3], 60000], [[24], 60000], [[104], 20000], [[128], 2500], [[251, 7], 0], [[], 0]]) {
+    assert.equal(opusDuration(Uint8Array.from(bytes)), us)
+  }
 })

@@ -34,13 +34,16 @@ function preview(id, blob) {
     timer = setTimeout(open, 100)
   }
   function open() {
-    clear()
+    // Firefox resumes a suspended Blob with load() on the same URL. An
+    // explicit media error requires a new URL, e.g. after a WebKit seek.
+    const resume = url && !player.error && player.networkState === HTMLMediaElement.NETWORK_IDLE
+    if (!resume) clear()
     attempts++
     player.preload = small && (id === 'converted' || attempts > 1) ? 'auto' : 'metadata'
     player.onloadedmetadata = () => clearTimeout(timer)
     player.onerror = retry
-    url = URL.createObjectURL(blob)
-    player.src = url
+    if (resume) player.load()
+    else player.src = url = URL.createObjectURL(blob)
     timer = setTimeout(() => {
       if (!player.readyState && player.paused && (small ||
           player.networkState === HTMLMediaElement.NETWORK_IDLE)) retry()

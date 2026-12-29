@@ -1,6 +1,6 @@
 # Web Zip 2.0
 
-[打开网页版](https://watertube-bilibili.github.io/Web-Zip/) · [下载离线版 HTML](https://github.com/Watertube-bilibili/watertube-bilibili.github.io/raw/refs/heads/main/Web-Zip/Web-Zip.html) · [观看 40 秒宣传片](https://watertube-bilibili.github.io/Web-Zip/media/web-zip.mp4) · [实测数据](docs/benchmarks.md)
+[打开网页版](https://watertube-bilibili.github.io/Web-Zip/) · [离线版 HTML](Web-Zip.html) · [观看 40 秒宣传片](https://watertube-bilibili.github.io/Web-Zip/media/web-zip.mp4) · [实测数据](docs/benchmarks.md)
 
 Web Zip 是一款开源的浏览器压缩工具。拖入文件或文件夹就能打包，打开压缩包可以只提取想要的文件。视频有单独的转码页面。文件、文件名和密码都留在设备上。
 
@@ -9,7 +9,7 @@ Web Zip 是一款开源的浏览器压缩工具。拖入文件或文件夹就能
 ## 选一种用法
 
 - **直接打开**　[Web Zip](https://watertube-bilibili.github.io/Web-Zip/) 由 GitHub Pages 提供静态页面。网页只在用到某种压缩格式时加载对应的引擎，无需安装软件。视频编码调用浏览器自带的编解码器。
-- **离线随身带**　点网页右上角的「离线版」，或下载 [Web-Zip.html](https://github.com/Watertube-bilibili/watertube-bilibili.github.io/raw/refs/heads/main/Web-Zip/Web-Zip.html)。把这一个文件拷到 U 盘，双击，用现代浏览器打开。无需安装、解包或启动本地服务。页面、压缩引擎、视频封装库、图标、字体和许可都已内置。
+- **离线随身带**　点[网页右上角的「离线版」](https://watertube-bilibili.github.io/Web-Zip/#portable)，或在 GitHub 打开 [Web-Zip.html](Web-Zip.html)，点击「Download raw file」。把这一个文件拷到 U 盘，双击，用现代浏览器打开。无需安装、解包或启动本地服务。页面、压缩引擎、视频封装库、图标、字体和许可都已内置。
 - **先试试视频压缩**　在线版点「视频压缩 → 试压宣传片」。点按钮才会读取本站的示例视频。离线版为控制体积省去视频素材，可直接选自己的文件。
 
 桌面、平板与手机共用同一套界面。部分移动系统会用文件预览器打开本地 HTML，预览器无法运行脚本时请用支持本地网页的浏览器，或打开在线版。视频处理需要当前浏览器及系统支持 WebCodecs 和所选编码。
