@@ -1,0 +1,4 @@
+[submodule "Web-Zip"]
+	path = Web-Zip
+	url = https://github.com/Watertube-bilibili/Web-Zip.git
+	branch = main
