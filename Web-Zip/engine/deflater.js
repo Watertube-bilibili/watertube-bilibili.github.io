@@ -1,11 +1,13 @@
+import { compileCodec, compiledOptions } from './resources.js'
 import init from '../vendor/deflate.js'
 
 export const BLOCK = 2 * 1024 * 1024
 const SAMPLE = 16 * 1024
 
 // Reuse a fixed-size workspace and one match finder per level, across files.
-export async function createEncoder() {
-  const lib = await init()
+export async function createEncoder(module) {
+  module ??= await compileCodec('deflate', import.meta.url)
+  const lib = await init(compiledOptions(module))
   const input = lib._malloc(BLOCK)
   const output = lib._malloc(BLOCK)
   const encoders = new Map()
@@ -22,6 +24,7 @@ export async function createEncoder() {
   }
 
   return {
+    module,
     load(bytes) {
       lib.HEAPU8.set(bytes, input)
     },

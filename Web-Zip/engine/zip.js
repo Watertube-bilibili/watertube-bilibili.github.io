@@ -1,6 +1,8 @@
+import { readBuffer } from './reader.js'
 // Compact ZIP32 writer for the app's bounded, unencrypted archives. ZIP AES
-// and ZIP reading stay in zip.js. The same DEFLATE stream also powers GZIP.
+// is written by zip.js. The same DEFLATE stream also powers GZIP.
 import { totalSize } from '../files.js'
+import { buildWorker } from './resources.js'
 import { batches } from './batch.js'
 import { BLOCK, createEncoder } from './deflater.js'
 
@@ -70,7 +72,7 @@ function gzip(chunks, crc, size) {
 
 // Large files can use up to three extra workers. The parent worker computes
 // CRCs in order, then compresses the last block while the others are busy.
-function poolFor(files, level) {
+function poolFor(files, level, module) {
   const workers = []
   let unavailable = false
   const largest = Math.max(...files.map(({ file }) => file.size))
@@ -78,8 +80,9 @@ function poolFor(files, level) {
   const width = typeof Worker === 'undefined' || level === 'store' || largest < 4 * BLOCK
     ? 1 : Math.max(1, Math.min(4, cores - 1, Math.floor(largest / (2 * BLOCK))))
   async function encode(index, bytes, final, effort) {
-    if (!workers[index]) {
-      workers[index] = new Worker(new URL('./block-worker.js', import.meta.url), { type: 'module' })
+    const first = !workers[index]
+    if (first) {
+      workers[index] = buildWorker('deflate', './block-worker.js', import.meta.url)
     }
     const worker = workers[index]
     return new Promise((resolve, reject) => {
@@ -87,7 +90,7 @@ function poolFor(files, level) {
       worker.onerror = fail
       worker.onmessageerror = fail
       worker.onmessage = ({ data }) => data === false ? fail() : resolve(data)
-      worker.postMessage({ bytes, level: effort, final }, [bytes.buffer])
+      worker.postMessage({ bytes, level: effort, final, module: first ? module : undefined }, [bytes.buffer])
     })
   }
   return {
@@ -115,7 +118,7 @@ async function compressFile(item, level, encoder, pool, progress) {
     const count = Math.min(pool.width, Math.ceil((file.size - base) / BLOCK))
     const buffers = bytes ? [bytes] : await Promise.all(Array.from({ length: count }, async (_, i) => {
       const offset = base + i * BLOCK
-      return new Uint8Array(await file.slice(offset, offset + BLOCK).arrayBuffer())
+      return new Uint8Array(await readBuffer(file.slice(offset, offset + BLOCK)))
     }))
     const encoded = await Promise.all(buffers.map((input, index) => {
       const final = base + (index + 1) * BLOCK >= file.size
@@ -126,7 +129,7 @@ async function compressFile(item, level, encoder, pool, progress) {
       if (index === count - 1 || !pool.available) return encoder.compress(input.length, final, effort)
       return pool.encode(index, input, final, effort, async () => {
         const pos = base + index * BLOCK
-        const fresh = new Uint8Array(await file.slice(pos, pos + BLOCK).arrayBuffer())
+        const fresh = new Uint8Array(await readBuffer(file.slice(pos, pos + BLOCK)))
         encoder.load(fresh)
         return encoder.compress(fresh.length, final, effort)
       })
@@ -135,7 +138,8 @@ async function compressFile(item, level, encoder, pool, progress) {
       const pos = base + BLOCK * i
       const length = Math.min(file.size - pos, BLOCK)
       size += block ? block.length : length + 5 * Math.ceil(length / U16)
-      parts.push({ block, pos, length })
+      // Release encoded ArrayBuffers as we go, including a single giant member.
+      parts.push({ block: block && file.size > BLOCK ? new Blob([block]) : block, pos, length })
     }
     progress(Math.min(file.size, base + pool.width * BLOCK))
   }
@@ -148,7 +152,7 @@ async function compressFile(item, level, encoder, pool, progress) {
 
 export async function packDeflate({ files, format, level }, progress) {
   const encoder = await createEncoder()
-  const pool = poolFor(files, level)
+  const pool = poolFor(files, level, encoder.module)
   const total = totalSize(files)
   const body = []
   const directory = []
@@ -164,7 +168,7 @@ export async function packDeflate({ files, format, level }, progress) {
       const deflate = size < file.size
       const storedSize = deflate ? size : file.size
       const { local, central } = headers(path, file, deflate ? 8 : 0, crc, storedSize, offset)
-      body.push(local, ...(deflate ? chunks() : [file]))
+      body.push(local, deflate ? new Blob(chunks()) : file)
       directory.push(central)
       offset += local.byteLength + storedSize
       directorySize += central.byteLength

@@ -10,7 +10,7 @@ const item = (input, path = '样本.bin') => ({ file: new File([input], path), p
 const read = (output, name) => unpack({ file: new File([output], name) })
 
 // Validate the local records independently of our reader. Also check the
-// central directory and names through zip.js, and the GZIP trailer via zlib.
+// central directory and names through 7-Zip, and the GZIP trailer via zlib.
 async function roundTrip(data, level, method) {
   const files = [item(data), item('end', '目录/结尾.txt')]
   const zip = await pack({ files, format: 'zip', level })

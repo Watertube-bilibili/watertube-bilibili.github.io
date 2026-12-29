@@ -4,15 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#faf9f3">
-  <meta name="description" content="Web Zip，免费开源的在线压缩与解压工具。文件仅在你的设备上处理，支持 ZIP、7Z、RAR、TAR、GZ 等格式。">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self'; style-src 'self'; font-src 'self'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="Web Zip，免费开源的文件压缩、解压与视频压缩工具。文件仅在你的设备上处理，支持 ZIP、7Z、RAR、TAR、GZ 等格式。">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob:; media-src blob:; img-src 'self' blob:; style-src 'self'; font-src 'self'; worker-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
-  <title>Web Zip · 文件压缩与解压</title>
+  <title>Web Zip 2.0 · 文件压缩与解压</title>
   <link rel="icon" href="./art/web-zip.svg" type="image/svg+xml">
   <link rel="preload" href="./vendor/outfit.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./style.css">
   <script src="./theme.js"></script>
-  <script type="module" src="./app.js"></script>
+  <script defer src="./site.js"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="symbols" aria-hidden="true">
@@ -32,11 +32,20 @@
     <symbol id="ico-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></symbol>
     <symbol id="ico-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
     <symbol id="ico-back" viewBox="0 0 24 24"><path d="m10 5-7 7 7 7M3 12h18"/></symbol>
+    <symbol id="ico-sliders" viewBox="0 0 24 24"><path d="M3 6h4m5 0h9M3 18h9m5 0h4M3 12h11m5 0h2"/><circle cx="9.5" cy="6" r="2.4"/><circle cx="16.5" cy="12" r="2.4"/><circle cx="14.5" cy="18" r="2.4"/></symbol>
+    <symbol id="ico-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+    <symbol id="ico-pencil" viewBox="0 0 24 24"><path d="M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4"/></symbol>
+    <symbol id="ico-checkfile" viewBox="0 0 24 24"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12l3 3 5-6"/></symbol>
+    <symbol id="ico-cycle" viewBox="0 0 24 24"><path d="M5 7h15l-4-4M19 17H4l4 4M20 7v4M4 17v-4"/></symbol>
+    <symbol id="ico-video" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="4"/><path d="M10 9l5 3-5 3z" fill="currentColor" stroke-width="1.5"/></symbol>
+    <symbol id="ico-disk" viewBox="0 0 24 24"><path d="M12 2v12m-5-5 5 5 5-5M3 13l-1 5v2l1 1h18l1-1v-2l-1-5M16 18h2"/></symbol>
+    <symbol id="ico-eye" viewBox="0 0 24 24"><path d="M2 12Q12 -4 22 12 12 28 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
   </svg>
 
   <header class="top wrap">
     <h1><img src="art/web-zip.svg" width="46" height="46" alt="">Web Zip</h1>
     <nav aria-label="工具与帮助">
+      <a id="portable" download="Web-Zip.html" href="./Web-Zip.html" title="下载离线版 · 单个 HTML 文件" aria-label="下载离线版"><svg><use href="#ico-disk"/></svg><span>离线版</span></a>
       <button data-dialog="help-box" aria-label="使用帮助"><svg><use href="#ico-help"/></svg><span>使用帮助</span></button>
       <a href="https://github.com/Watertube-bilibili/watertube-bilibili.github.io/tree/main/Web-Zip" target="_blank" rel="noopener noreferrer" aria-label="GitHub 源码"><svg><use href="#ico-github"/></svg><span>GitHub</span><svg class="small"><use href="#ico-up-right"/></svg></a>
       <i></i>
@@ -49,6 +58,7 @@
       <div class="switch" role="group" aria-label="选择操作">
         <button id="pack" aria-pressed="true"><svg><use href="#ico-compress"/></svg>压缩文件</button>
         <button id="unpack" aria-pressed="false"><svg><use href="#ico-expand"/></svg>解压文件</button>
+        <button id="video" aria-pressed="false"><svg><use href="#ico-video"/></svg>视频压缩</button>
       </div>
       <div id="workspace">
         <div id="empty" class="drop-area">
@@ -58,7 +68,52 @@
           <div class="actions">
             <button class="button primary" data-pick><svg><use href="#ico-plus"/></svg><span id="choose-label">选择文件</span></button>
             <button class="button" data-folder><svg><use href="#ico-folder"/></svg>选择文件夹</button>
+            <button class="button" id="video-demo" hidden><svg><use href="#ico-video"/></svg>试压宣传片</button>
           </div>
+          <label class="check-label browse" id="browse-label" hidden><input type="checkbox" id="browse">先浏览目录，再选择要解压的文件</label>
+        </div>
+        <div id="video-options" class="stage video-stage" hidden>
+          <div class="row">
+            <h2 id="video-name" dir="auto"></h2>
+            <div class="tools">
+              <button class="subtle" data-pick><svg><use href="#ico-cycle"/></svg>换视频</button>
+              <button class="subtle danger" data-reset>移除</button>
+            </div>
+          </div>
+          <div class="video-layout">
+            <div class="video-source">
+              <video id="original" controls playsinline preload="metadata" aria-label="原视频预览"></video>
+              <p id="original-error" class="hint" role="status" hidden>当前浏览器无法预览原视频。</p>
+              <p id="video-description"></p>
+            </div>
+            <div class="video-fields">
+              <label class="video-wide">输出格式<select id="video-codec"></select></label>
+              <label>分辨率<select id="video-resolution"></select></label>
+              <label>帧率<select id="video-fps"></select></label>
+              <label class="video-wide">画质与体积<select id="video-quality">
+                <option value="small">更小体积</option><option value="normal" selected>均衡</option>
+                <option value="high">更清晰</option><option value="custom">自定义码率</option>
+              </select></label>
+              <label class="video-wide" id="rate-field" hidden>视频码率（kbps）<input id="video-rate" type="number" min="64" max="100000" step="1" inputmode="numeric"></label>
+              <label class="check-label video-wide" id="mute-field"><input type="checkbox" id="video-mute">移除声音</label>
+            </div>
+          </div>
+          <div class="row final-row video-final">
+            <div><strong id="video-estimate" role="status"></strong><p id="video-note" class="hint"></p></div>
+            <button class="button primary" id="transcode"><svg><use href="#ico-video"/></svg>开始压缩</button>
+          </div>
+        </div>
+        <div id="video-result" class="stage centered" hidden>
+          <h2>视频压缩完成</h2>
+          <video id="converted" controls playsinline preload="metadata" aria-label="压缩后的视频预览"></video>
+          <p id="converted-error" class="hint" role="status" hidden>当前浏览器无法预览，请下载后用本机播放器查看。</p>
+          <strong id="video-change"></strong>
+          <p id="video-saved"></p>
+          <div class="actions">
+            <button class="button" id="video-adjust">返回调整</button>
+            <button class="button primary" id="video-save"><svg><use href="#ico-download"/></svg>下载视频</button>
+          </div>
+          <button class="subtle" data-reset>压缩其他视频</button>
         </div>
         <div id="selection" class="stage" hidden>
           <div class="row">
@@ -69,23 +124,35 @@
               <button class="subtle danger" data-reset>清空</button>
             </div>
           </div>
+          <div class="file-toolbar" id="queue-tools" hidden>
+            <label class="search"><svg><use href="#ico-search"/></svg><input role="searchbox" aria-label="搜索文件" placeholder="搜索文件" type="search" id="queue-search" autocomplete="off"></label>
+            <select aria-label="列表排序" id="queue-sort">
+              <option value="default">原始顺序</option><option value="name">按名称</option><option value="size">大文件优先</option><option value="ext">按类型</option>
+            </select>
+          </div>
           <ul id="queue" class="files" aria-label="待压缩文件"></ul>
           <div class="settings">
             <label>压缩包名称<span class="input-group"><input id="name" type="text" maxlength="128" autocomplete="off" placeholder="Archive"><strong id="suffix">.zip</strong></span></label>
             <label>输出格式<select id="format">
               <option value="zip">ZIP</option>
-              <option value="tar.zst">TAR.ZST</option>
               <option value="7z">7Z</option>
+              <option value="tar.zst">TAR.ZST</option>
               <option value="tar">TAR</option>
               <option value="tar.gz">TAR.GZ</option>
               <option value="tar.xz">TAR.XZ</option>
               <option value="tar.bz2">TAR.BZ2</option>
-              <option value="gz">GZ</option>
+              <optgroup label="单个文件">
+                <option value="gz">GZ</option>
+                <option value="xz">XZ</option>
+                <option value="bz2">BZ2</option>
+                <option value="zst">ZST</option>
+              </optgroup>
             </select></label>
             <label id="level-label">压缩等级<select id="level">
               <option value="fast">快速</option>
               <option value="normal" selected>标准</option>
               <option value="high">高压缩</option>
+              <option value="ultra" hidden disabled>极限</option>
               <option value="store">仅打包</option>
             </select></label>
           </div>
@@ -94,21 +161,22 @@
             <button type="button" class="subtle" id="suggestion" hidden></button>
           </p>
           <div class="row final-row">
+            <button id="advanced" class="subtle"><svg><use href="#ico-sliders"/></svg><span>高级选项</span></button>
             <div id="encryption">
               <label class="check-label"><input type="checkbox" id="encrypt">设置密码</label>
-              <input id="password" hidden type="password" aria-label="ZIP 密码" placeholder="输入 ZIP 密码" autocomplete="new-password">
+              <input id="password" hidden type="password" aria-label="压缩密码" placeholder="输入压缩密码" autocomplete="new-password">
             </div>
             <button id="start" class="button primary"><svg><use href="#ico-compress"/></svg>开始压缩</button>
           </div>
         </div>
         <div id="unlock" class="stage centered" hidden>
           <div class="big-icon"><svg><use href="#ico-lock"/></svg></div>
-          <h2>这个 ZIP 需要密码</h2>
+          <h2>这个压缩包需要密码</h2>
           <p id="locked-file"></p>
           <input type="password" id="key" aria-label="解压密码" placeholder="输入解压密码" autocomplete="off">
           <div class="actions">
             <button class="button" data-reset>取消</button>
-            <button class="button primary" id="unlock-button">解压文件</button>
+            <button class="button primary" id="unlock-button">继续</button>
           </div>
         </div>
         <div id="running" class="stage centered" role="status" hidden>
@@ -124,18 +192,33 @@
           <p id="archive-name"></p>
           <p id="stats"><strong id="size-change"></strong> <span id="timing"></span></p>
           <p id="size-note" class="hint" hidden></p>
+          <div id="volumes" hidden></div>
           <div class="actions">
             <button class="button" id="adjust">返回调整</button>
-            <button class="button primary" id="download"><svg><use href="#ico-download"/></svg>下载压缩包</button>
+            <button class="button primary" id="download"><svg><use href="#ico-download"/></svg><span>下载压缩包</span></button>
           </div>
           <button class="subtle" data-reset>继续压缩其他文件</button>
         </div>
         <div id="extracted" class="stage" hidden>
           <div class="row">
-            <h2>解压完成</h2>
+            <h2 id="extract-title">解压完成</h2>
             <button class="subtle" id="another"><svg><use href="#ico-back"/></svg>打开其他压缩包</button>
           </div>
           <p id="source-name"></p>
+          <div class="file-toolbar" id="entries-tools" hidden>
+            <label class="search"><svg><use href="#ico-search"/></svg><input role="searchbox" aria-label="搜索文件" placeholder="搜索文件" type="search" id="entries-search" autocomplete="off"></label>
+            <select aria-label="列表排序" id="entries-sort">
+              <option value="default">原始顺序</option><option value="name">按名称</option><option value="size">大文件优先</option><option value="ext">按类型</option>
+            </select>
+          </div>
+          <div class="row entry-actions">
+            <label class="check-label"><input id="select-all" type="checkbox">全选</label>
+            <div class="tools">
+              <button class="subtle" id="test"><svg><use href="#ico-checkfile"/></svg>校验</button>
+              <button class="subtle" id="repack"><svg><use href="#ico-cycle"/></svg>重新打包</button>
+              <button class="subtle danger" data-reset>关闭</button>
+            </div>
+          </div>
           <ul id="entries" class="files" aria-label="解压后的文件"></ul>
           <div class="row final-row">
             <strong id="result-count"></strong>
@@ -149,33 +232,124 @@
       <input id="file-picker" type="file" multiple hidden>
       <input id="folder-picker" type="file" webkitdirectory multiple hidden>
     </section>
+    <div class="after-tool">
+      <a class="star-link" href="https://github.com/Watertube-bilibili/Web-Zip" target="_blank" rel="noopener noreferrer">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <g transform="rotate(-10 16 16)" stroke="#171719" stroke-width="2.1">
+            <path d="m16 3 4.5 8.2 9.1 1.7-6.4 7.1.9 9-8.1-4.3L7.9 29l1-9-6.5-7.1 9.1-1.7Z" stroke-width="3.8" fill="#171719" transform="translate(.8 1.2)"/>
+            <path d="m14.4 3.8q1.6-3.5 3.2 0l3.1 6.2 6.9 1q3.3.5.8 3l-5 4.9 1.2 6.9q.6 3.5-2.6 1.8L16 24.4l-6.1 3.2q-3.2 1.7-2.6-1.8l1.2-6.9-5-4.9Q1 11.5 4.4 11l6.9-1Z" fill="#ffda43"/>
+            <path d="m13.6 11.4 2-4.2M7.1 14l3.1-.5" stroke="#fff8c0" stroke-width="2.1"/>
+          </g>
+        </svg>
+        <span><span>如果 Web Zip 帮到了你，</span><span>欢迎在 GitHub 点一颗 Star。</span></span>
+      </a>
+    </div>
     <p class="privacy"><svg><use href="#ico-shield"/></svg>文件仅在你的设备上处理，不会上传到服务器</p>
     <noscript>请启用 JavaScript 以使用 Web Zip。</noscript>
   </main>
 
   <footer class="wrap">
     <a href="https://watertube-bilibili.github.io/" aria-label="返回 Watertube 个人主页">© 2026 Watertube</a>
-    <div><button data-dialog="privacy-box">隐私说明</button><i></i><a href="https://github.com/Watertube-bilibili/watertube-bilibili.github.io/blob/main/Web-Zip/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a></div>
+    <div><button data-dialog="privacy-box">隐私说明</button><i></i><button data-dialog="about-box">开源许可</button></div>
   </footer>
+
+  <dialog id="advanced-box" aria-labelledby="advanced-title">
+    <div class="row"><h2 id="advanced-title">高级选项</h2><button class="icon-button" data-close aria-label="关闭"><svg><use href="#ico-close"/></svg></button></div>
+    <div class="adv-body">
+      <div id="seven-options">
+        <div class="option-grid">
+          <label>压缩算法<select id="method">
+            <option value="lzma2">LZMA2</option><option value="lzma">LZMA</option><option value="ppmd">PPMd</option>
+          </select></label>
+          <label>字典大小<select id="dict">
+            <option value="0">自动</option><option value="1">1 MiB</option><option value="2">2 MiB</option>
+            <option value="4">4 MiB</option><option value="8">8 MiB</option><option value="16">16 MiB</option><option value="32">32 MiB</option>
+          </select></label>
+        </div>
+        <label class="check-label"><input id="solid" type="checkbox" checked>固实压缩</label>
+        <p>合并相似文件后再压缩，单独解压某项时可能稍慢。</p>
+        <label class="check-label"><input id="parallel" type="checkbox" checked>自动并行压缩</label>
+        <p id="parallel-tip"></p>
+        <label id="hide-wrap" class="check-label"><input id="hide-names" type="checkbox" checked>用密码加密文件名</label>
+      </div>
+      <div id="zip-options">
+        <label>ZIP 压缩算法<select id="zip-method">
+          <option value="">Deflate（通用）</option><option value="deflate64">Deflate64</option>
+          <option value="bzip2">BZip2</option><option value="lzma">LZMA</option><option value="ppmd">PPMd</option>
+        </select></label>
+        <p id="zip-help"></p>
+      </div>
+      <div>
+        <label>分卷大小<select id="split">
+          <option value="0">不分卷</option><option value="10">10 MiB</option>
+          <option value="25">25 MiB</option><option value="100">100 MiB</option><option value="500">500 MiB</option>
+          <option value="-1">自定义</option>
+        </select></label>
+        <label class="custom-size" id="custom-size" hidden>每卷大小（MiB）<input id="split-size" type="number" min="1" max="1024" step="1" value="10" inputmode="numeric"></label>
+        <p>按大小分成 .001、.002 等文件。解压时把所有分卷一起拖入 Web Zip。</p>
+      </div>
+    </div>
+    <p id="advanced-message" role="alert" hidden></p>
+    <div class="row"><button id="defaults" class="subtle">恢复默认</button><button id="apply" class="button primary">应用设置</button></div>
+  </dialog>
+
+  <dialog id="info-box" aria-labelledby="info-title">
+    <div class="row"><h2 id="info-title">文件详情</h2><button class="icon-button" data-close aria-label="关闭"><svg><use href="#ico-close"/></svg></button></div>
+    <strong id="info-name" dir="auto"></strong>
+    <p id="info-size"></p>
+    <div id="preview" hidden></div>
+    <div id="digest-panel">
+      <button class="subtle" id="hash"><svg><use href="#ico-checkfile"/></svg>计算 SHA-256 和 CRC32</button>
+      <pre id="digests" hidden></pre>
+      <button class="subtle" id="copy-digests" hidden>复制校验值</button>
+    </div>
+    <button id="info-download" class="button primary"><svg><use href="#ico-download"/></svg>下载文件</button>
+  </dialog>
+
+  <dialog id="rename-box" aria-labelledby="rename-title">
+    <div class="row"><h2 id="rename-title">重命名</h2><button class="icon-button" data-close aria-label="关闭"><svg><use href="#ico-close"/></svg></button></div>
+    <p>只修改压缩包内的文件名，保留原始文件和目录。</p>
+    <label>文件名<input id="rename-input" autocomplete="off" maxlength="255" dir="auto"></label>
+    <p id="rename-message" role="alert" hidden></p>
+    <button id="rename-save" class="button primary">保存名称</button>
+  </dialog>
 
   <dialog id="help-box" aria-labelledby="help-title">
     <div class="row"><h2 id="help-title">使用帮助</h2><button class="icon-button" data-close aria-label="关闭"><svg><use href="#ico-close"/></svg></button></div>
-    <h3>如何压缩文件？</h3>
-    <p>拖入文件或文件夹，选择格式和压缩等级，再点「开始压缩」。完成后点击下载。ZIP 可以设置 AES-256 密码，请妥善保管。部分系统自带的解压工具无法打开加密 ZIP。</p>
-    <h3>怎样压得更快、更小？</h3>
-    <p>日常分享可选 ZIP「标准」。赶时间可选「快速」，希望尽量缩小体积可选「高压缩」，耗时会更长。源码、日志等含大量相似内容的文件夹，可以用 TAR.ZST 整包压缩。JPEG、MP4 和已有压缩包通常很难再缩小，用 ZIP「仅打包」最快。</p>
+    <h3>怎样选择格式？</h3>
+    <p>ZIP 适合日常分享。程序目录可以选 7Z，源码、日志等含大量相似内容的文件夹可以选 TAR.ZST。JPEG、MP4 等通常很难再压小，ZIP「仅打包」会更快。结果页显示压缩耗时和实际体积变化。</p>
+    <h3>如何真正缩小视频？</h3>
+    <p>选择「视频压缩」并添加 MP4、MOV、WebM 或 MKV。通过浏览器自带的 WebCodecs 重新编码，只列出可用的输出格式。仅保留主画面和一条主音轨，字幕、章节及其他轨道不会保留。重新编码可能损失画质，预估体积仅供参考。请先预览，保留原文件。</p>
+    <h3>怎样设置密码、分卷和算法？</h3>
+    <p>ZIP、7Z 支持 AES-256 密码。7Z 可以同时隐藏文件名。添加文件后，点「高级选项」设置分卷和算法。部分系统工具无法解开带密码或采用特殊算法的压缩包。</p>
+    <h3>怎样浏览和提取？</h3>
+    <p>切换到「解压文件」，选择一个压缩包或同一组分卷。勾选「先浏览目录」可按需提取。点击文件名可预览常见图片或文本，查看校验值。支持写入文件夹的浏览器能保留目录，其余浏览器支持逐项下载。只提取普通文件，跳过空目录和链接。</p>
     <h3>支持哪些格式？</h3>
-    <p>压缩和解压均支持 ZIP、7Z、TAR、TAR.ZST、TAR.GZ、TAR.XZ、TAR.BZ2 和 GZ。GZ 适合单个文件，TAR 仅打包。还可解压普通 RAR、ZST、XZ 和 BZ2 文件。暂不支持分卷、加密 RAR 和加密 7Z。</p>
-    <h3>如何保存解压后的文件？</h3>
-    <p>一次打开一个压缩包。点列表里的下载图标可以保存单个文件。支持文件夹写入的浏览器可保留目录结构，其他浏览器会依次下载多个文件，可能需要允许多文件下载。仅保留普通文件，不含空文件夹或链接。</p>
-    <h3>文件大小有限制吗？</h3>
-    <p>每次最多处理 5,000 个文件。输入合计最多 256 MiB，解压结果最多 512 MiB。实际可用大小取决于设备内存，手机上建议分批处理。</p>
+    <p>支持创建和读取 ZIP、7Z、TAR、TAR.GZ、TAR.ZST、TAR.BZ2、TAR.XZ、GZ、ZST、BZ2 和 XZ。还可读取普通 RAR、CAB、ISO、AR、DEB 和 CPIO。支持按字节切分的 .001 分卷。暂不支持加密 RAR 和原生 RAR 分卷。</p>
+    <h3>大小限制和快捷键</h3>
+    <p>单次输入最多 5,000 个文件、合计 1 GiB，单次提取最多 1 GiB。实际可用大小取决于设备内存。可以直接粘贴文件，按 / 搜索列表，Ctrl 或 ⌘ + Enter 开始压缩，Esc 取消任务。</p>
   </dialog>
+
   <dialog id="privacy-box" aria-labelledby="privacy-title">
     <div class="row"><h2 id="privacy-title">隐私说明</h2><button class="icon-button" data-close aria-label="关闭"><svg><use href="#ico-close"/></svg></button></div>
-    <p>GitHub Pages 提供静态网页、字体和压缩引擎。压缩、解压和密码处理都在浏览器内完成。Web Zip 不会上传文件名、文件内容或密码，未接入第三方统计服务。</p>
-    <p>刷新或关闭页面后需要重新选择文件。下载或保存到设备上的副本由你管理。网页在本地记住深浅色偏好，并在浏览器允许时缓存静态资源，供离线使用。</p>
-    <p id="offline-status" role="status"></p>
+    <p>压缩、解压、视频转码、密码和校验值都在本机处理，不会上传文件、文件名或密码。没有统计脚本和第三方 CDN。</p>
+    <p>使用网页版时，GitHub Pages 提供网页和用到的引擎。浏览器可能将大文件缓存在磁盘。刷新或关闭页面后需要重新选择文件，下载或保存的副本由你管理。</p>
+    <p id="offline-status" role="status">在线版按需加载。点顶部「离线版」可保存单个 HTML，拷到 U 盘后用浏览器打开。</p>
   </dialog>
+
+  <dialog id="about-box" aria-labelledby="about-title">
+    <div class="row"><h2 id="about-title">Web Zip 2.0</h2><button class="icon-button" data-close aria-label="关闭"><svg><use href="#ico-close"/></svg></button></div>
+    <p>Web Zip 是 Watertube 的开源项目。网页代码与原创插图使用 MIT 许可证。</p>
+    <p>7-Zip 26.06 © 1999–2026 Igor Pavlov。所用组件遵循 GNU LGPL 2.1 或更高版本及上游声明的相应许可。Web Zip 是独立移植项目。</p>
+    <p>视频封装与同步使用 Mediabunny 1.66.8（MPL 2.0），编解码由浏览器提供。</p>
+    <p>完整源码、第三方组件及可替换的构建方式均在公开仓库中提供。</p>
+    <div class="tools">
+      <a class="subtle" href="https://github.com/Watertube-bilibili/watertube-bilibili.github.io/tree/main/Web-Zip" target="_blank" rel="noopener noreferrer"><svg><use href="#ico-github"/></svg>源代码</a>
+      <a class="subtle" href="https://github.com/Watertube-bilibili/watertube-bilibili.github.io/tree/main/Web-Zip/vendor/source" target="_blank" rel="noopener noreferrer">7-Zip 源码</a>
+      <button class="subtle" id="show-license">全部许可证</button>
+    </div>
+    <pre id="license-text" hidden></pre>
+  </dialog>
+
 </body>
 </html>

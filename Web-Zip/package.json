@@ -1,10 +1,23 @@
 {
   "name": "web-zip",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "description": "Client-side archive utility for static hosting",
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.js"
-  }
+    "test": "node --test tests/*.test.js",
+    "build": "node scripts/build.mjs",
+    "verify": "npm run build && npm test",
+    "test:browser": "python3 tests/browser.py",
+    "test:video": "python3 tests/video.py"
+  },
+  "devDependencies": {
+    "@zip.js/zip.js": "2.29.0",
+    "esbuild": "0.28.2",
+    "mediabunny": "1.66.8"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": { "type": "git", "url": "git+https://github.com/Watertube-bilibili/watertube-bilibili.github.io.git", "directory": "Web-Zip" }
 }

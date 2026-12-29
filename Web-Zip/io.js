@@ -10,7 +10,7 @@ export function droppedItems(transfer) {
   return Array.from(transfer.files)
 }
 
-export async function collect(roots, signal) {
+export async function collect(roots, signal, reading = false) {
   const files = []
   let size = 0
   // Batch adjacent file handles, keeping traversal order and just one
@@ -40,7 +40,7 @@ export async function collect(roots, signal) {
       signal.throwIfAborted()
       for (const file of results) {
         size += file.size
-        checkInput(files.length + 1, size)
+        checkInput(files.length + 1, size, reading)
         files.push({ file, path: safePath(file.webkitRelativePath || prefix + file.name) })
       }
     }
@@ -77,6 +77,7 @@ async function newFolder(parent, title) {
 
 export async function saveFolder(entries, archiveName, progress, signal) {
   const parent = await window.showDirectoryPicker({ mode: 'readwrite' })
+  signal.throwIfAborted()
   const title = safePart(stripExtension(archiveName).replace(/\.tar$/i, '') || 'Web Zip')
   const root = await newFolder(parent, title)
   for (const [i, entry] of entries.entries()) {
@@ -87,7 +88,7 @@ export async function saveFolder(entries, archiveName, progress, signal) {
     for (const part of parts) dir = await dir.getDirectoryHandle(part, { create: true })
     const target = await dir.getFileHandle(name, { create: true })
     const stream = await target.createWritable()
-    await entry.file.stream().pipeTo(stream)
+    await entry.file.stream().pipeTo(stream, { signal })
     progress(i + 1)
   }
   return root.name

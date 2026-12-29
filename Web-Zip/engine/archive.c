@@ -5,6 +5,7 @@
 #include <locale.h>
 #include <string.h>
 #include <time.h>
+#include <stdio.h>
 
 #define API EMSCRIPTEN_KEEPALIVE
 static struct archive *handle;
@@ -14,7 +15,43 @@ API const char *error_text(void) {
     return handle ? archive_error_string(handle) : NULL;
 }
 
-API int open_reader(const void *buf, size_t len, int allow_raw) {
+// Read on demand into one scratch page. libarchive can seek back without
+// copying a complete archive to WebAssembly or mounting a virtual drive.
+static struct {
+    unsigned char *page;
+    size_t capacity;
+    la_int64_t length;
+    la_int64_t pos;
+} input;
+
+EM_JS(int, pull_bytes, (unsigned char *p, double offset, size_t n), {
+    return Module['onRead'](HEAPU8.subarray(p,p+n),offset);
+});
+
+static la_ssize_t read_page(struct archive *a, void *ctx, const void **buf) {
+    size_t n = (size_t)(input.length - input.pos);
+    if (n > input.capacity) n = input.capacity;
+    *buf = input.page;
+    if (n && !pull_bytes(input.page, (double)input.pos, n)) return -1;
+    input.pos += n;
+    return (la_ssize_t)n;
+}
+static la_int64_t seek_page(struct archive *a, void *ctx, la_int64_t delta, int whence) {
+    la_int64_t start = whence == SEEK_SET ? 0 : whence == SEEK_CUR ? input.pos : input.length;
+    if (delta < -start || delta > input.length - start) return ARCHIVE_FATAL;
+    return input.pos = start + delta;
+}
+static la_int64_t skip_bytes(struct archive *a, void *ctx, la_int64_t amount) {
+    if (amount < 0) return 0;
+    if (amount > input.length - input.pos) amount = input.length - input.pos;
+    input.pos += amount;
+    return amount;
+}
+API int open_reader(void *buf, size_t capacity, size_t len, int allow_raw) {
+    input.page = buf;
+    input.capacity = capacity;
+    input.length = len;
+    input.pos = 0;
     setlocale(LC_ALL, "C.UTF-8");
     handle = archive_read_new();
     if (!handle) return -1;
@@ -28,12 +65,12 @@ API int open_reader(const void *buf, size_t len, int allow_raw) {
         archive_read_support_format_raw(handle);
         archive_read_support_format_empty(handle);
     } else {
-        archive_read_support_format_7zip(handle);
         archive_read_support_format_tar(handle);
         archive_read_support_format_rar(handle);
         archive_read_support_format_rar5(handle);
     }
-    int status = archive_read_open_memory(handle, buf, len);
+    archive_read_set_seek_callback(handle, seek_page);
+    int status = archive_read_open2(handle, NULL, NULL, read_page, skip_bytes, NULL);
     // Empty-stream bidding can also occur when a filter errors before its
     // first byte. Reject that case. Container probes may set benign errors.
     return allow_raw && status == ARCHIVE_OK && archive_errno(handle) ? -1 : status;
@@ -69,7 +106,7 @@ API void close_reader(void) {
 }
 
 EM_JS(void, push_bytes, (const unsigned char *p, size_t n), {
-    Module['onChunk'](HEAPU8.slice(p, p + n));
+    Module['onChunk'](HEAPU8.subarray(p, p + n));
 });
 static la_ssize_t output(struct archive *a, void *ctx, const void *buf, size_t len) {
     push_bytes(buf, len);
@@ -80,28 +117,21 @@ API int open_writer(const char *format, const char *level) {
     setlocale(LC_ALL, "C.UTF-8");
     handle = archive_write_new();
     if (!handle) return -1;
-    if (!strcmp(format, "7z")) {
-        if (archive_write_set_format_7zip(handle) != ARCHIVE_OK ||
-            archive_write_set_format_option(handle, NULL, "compression-level", level) != ARCHIVE_OK)
-            return -1;
-    } else {
+    if (!strncmp(format, "tar", 3)) {
         if (archive_write_set_format_pax_restricted(handle) != ARCHIVE_OK) return -1;
-        int code = ARCHIVE_OK;
-        if (!strcmp(format, "tar.gz"))
-            code = archive_write_add_filter_gzip(handle);
-        else if (!strcmp(format, "tar.bz2"))
-            code = archive_write_add_filter_bzip2(handle);
-        else if (!strcmp(format, "tar.xz"))
-            code = archive_write_add_filter_xz(handle);
-        else if (!strcmp(format, "tar.zst"))
-            code = archive_write_add_filter_zstd(handle);
-        else if (strcmp(format, "tar")) return -1;
+    } else if (archive_write_set_format_raw(handle) != ARCHIVE_OK) return -1;
 
-        if (code != ARCHIVE_OK) return -1;
-        if (strcmp(format, "tar") &&
-            archive_write_set_filter_option(handle, NULL, "compression-level", level) != ARCHIVE_OK)
-            return -1;
-    }
+    const char *filter = !strncmp(format, "tar.", 4) ? format + 4 : format;
+    int code = ARCHIVE_OK;
+    if (!strcmp(filter, "gz")) code = archive_write_add_filter_gzip(handle);
+    else if (!strcmp(filter, "bz2")) code = archive_write_add_filter_bzip2(handle);
+    else if (!strcmp(filter, "xz")) code = archive_write_add_filter_xz(handle);
+    else if (!strcmp(filter, "zst")) code = archive_write_add_filter_zstd(handle);
+    else if (strcmp(filter, "tar")) return -1;
+    if (code != ARCHIVE_OK) return -1;
+    if (strcmp(format, "tar") &&
+        archive_write_set_filter_option(handle, NULL, "compression-level", level) != ARCHIVE_OK)
+        return -1;
     archive_write_set_bytes_per_block(handle, 65536);
     archive_write_set_bytes_in_last_block(handle, 1);
     return archive_write_open(handle, NULL, NULL, output, NULL);

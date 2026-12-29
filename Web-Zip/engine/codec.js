@@ -1,45 +1,28 @@
-import { MAX_FILES, MAX_OUTPUT, Paths, checkInput, formats, safePath, totalSize } from '../files.js'
-
+import { readBuffer, canReadSync } from './reader.js'
+import { MAX_FILES, MAX_OUTPUT, Paths, checkInput, formats, rawFormats, safePath, totalSize } from '../files.js'
 import { batches } from './batch.js'
+import { wasmOptions } from './resources.js'
 
 const MiB = 1024 * 1024
-const tooLarge = '解压结果超过 512 MiB，已停止处理。'
+const tooLarge = '解压结果超过 1 GiB，请分批提取文件。'
 const broken = '无法读取压缩包。请检查文件是否完整，格式是否受支持。'
-const compressed = '暂不支持加密的 7Z 或 RAR 文件，请使用本地解压软件。'
 const invalidSize = '数据大小不符，压缩包可能已损坏。'
-const outOfMemory = '设备可用内存不足，请减小文件或分批处理。'
-const zipConfig = { useWebWorkers: false, useCompressionStream: true }
 
-function results() {
-  const names = new Paths()
-  const files = []
-  let size = 0
-  return {
-    check(bytes) {
-      if (files.length >= MAX_FILES) throw new Error('解压文件超过 5,000 个，已停止处理。')
-      if (size + bytes > MAX_OUTPUT) throw new Error(tooLarge)
-    },
-    add(path, file) {
-      this.check(file.size)
-      size += file.size
-      files.push({ path: names.add(path), file })
-    },
-    finish() {
-      if (!files.length) throw new Error('压缩包内没有可以提取的普通文件。')
-      return files
-    },
-  }
-}
-
-async function zipLibrary() {
-  const zip = await import('../vendor/zip.min.js')
-  zip.configure(zipConfig)
-  return zip
-}
-
+// Standard WinZip AES-256. zip.js also supports non-ASCII passwords when
+// writing ZIP, which the desktop 7-Zip ZIP writer does not accept.
 async function packEncryptedZip({ files, password, level }, progress) {
-  const zip = await zipLibrary()
-  const writer = new zip.ZipWriter(new zip.BlobWriter('application/zip'), {
+  const zip = await import('../vendor/zip.min.js')
+  zip.configure({ useWebWorkers: false, useCompressionStream: true })
+  class LocalReader extends zip.Reader {
+    constructor(file) { super(); this.file = file; this.size = file.size }
+    async readUint8Array(offset, length) {
+      return new Uint8Array(await readBuffer(this.file.slice(offset, offset + length)))
+    }
+  }
+  const output = new Chunks()
+  const stream = new WritableStream({ write(chunk) { output.push(chunk) } })
+  const writer = new zip.ZipWriter(stream, {
+    bufferedWrite: false, dataDescriptor: true,
     level: { store: 0, fast: 1, normal: 6, high: 9 }[level],
     password, encryptionStrength: 3, extendedTimestamp: false,
     useCompressionStream: level === 'normal',
@@ -47,100 +30,66 @@ async function packEncryptedZip({ files, password, level }, progress) {
   const total = totalSize(files)
   let done = 0
   for (const { path, file } of files) {
-    await writer.add(path, new zip.BlobReader(file), {
-      lastModDate: new Date(file.lastModified),
+    await writer.add(path, new LocalReader(file), {
+      lastModDate: new Date(file.lastModified || 0),
       onprogress: n => progress(done + n, total, path),
     })
     done += file.size
     progress(done, total, path)
   }
-  return writer.close()
+  await writer.close()
+  return output.finish('application/zip')
 }
 
-function decodeName(bytes, encoding, type) {
-  // zip.js already detects Unicode. Try legacy Chinese names before falling back to CP437.
-  if (type !== 'filename' || encoding !== 'cp437') return
-  try { return new TextDecoder('gb18030', { fatal: true }).decode(bytes) } catch { return undefined }
-}
-
-async function unpackZip({ file, password }, progress) {
-  const zip = await zipLibrary()
-  const reader = new zip.ZipReader(new zip.BlobReader(file), {
-    decodeText: decodeName, checkCrc32: true, checkOverlappingEntry: true,
-  })
-  const out = results()
-  try {
-    const entries = []
-    let total = 0
-    let seen = 0
-    for await (const entry of reader.getEntriesGenerator()) {
-      if (++seen > MAX_FILES * 3) throw new Error('压缩包内的条目过多。')
-      if (entry.directory || entry.symlink) continue
-      if (entry.encrypted && !password) return { locked: true }
-      safePath(entry.filename)
-      total += entry.uncompressedSize
-      if (total > MAX_OUTPUT) throw new Error(tooLarge)
-      checkInput(entries.length + 1, 0)
-      entries.push(entry)
-    }
-    let done = 0
-    for (const entry of entries) {
-      const chunks = []
-      let length = 0
-      const sink = new WritableStream({
-        write(bytes) {
-          length += bytes.length
-          if (length > entry.uncompressedSize) throw new Error(invalidSize)
-          out.check(length)
-          chunks.push(bytes)
-          progress(done + length, total, entry.filename)
-        },
-      })
-      await entry.getData(sink, { password })
-      if (length !== entry.uncompressedSize) throw new Error(invalidSize)
-      out.add(entry.filename, new Blob(chunks))
-      done += length
-    }
-    return out.finish()
-  } catch (error) {
-    if (error.message === zip.ERR_INVALID_PASSWORD || error.message === zip.ERR_ENCRYPTED)
-      return { locked: true, wrong: Boolean(password) }
-    if (/[\u4e00-\u9fff]/.test(error.message)) throw error
-    throw new Error(password ? '密码错误或压缩包已损坏，请检查后重试。' : broken)
-  } finally {
-    await reader.close()
-  }
-}
-
-async function loadEngine(options = {}) {
+async function loadEngine(options) {
   const { default: init } = await import('../vendor/archive.js')
-  return init(options)
+  return init({ ...await wasmOptions('archive'), ...options })
 }
-
 function allocate(lib, size) {
   const ptr = lib._malloc(size)
-  if (!ptr) throw new Error(outOfMemory)
+  if (!ptr) throw new Error('设备可用内存不足，请减小文件或分批处理。')
   return ptr
 }
 
+// Commit short runs to immutable Blob parts so the JS heap never has to
+// assemble another contiguous copy of the entire output.
+class Chunks {
+  parts = []
+  buffers = []
+  buffered = 0
+  push(bytes) {
+    this.buffers.push(bytes.slice())
+    this.buffered += bytes.length
+    if (this.buffered >= 4 * MiB) this.flush()
+  }
+  flush() {
+    if (this.buffered) this.parts.push(new Blob(this.buffers))
+    this.buffers = []
+    this.buffered = 0
+  }
+  finish(type = 'application/octet-stream') {
+    this.flush()
+    return new Blob(this.parts, { type })
+  }
+}
+
 async function packOther({ files, format, level }, progress) {
-  const chunks = []
+  const chunks = new Chunks()
   const lib = await loadEngine({ onChunk: data => chunks.push(data) })
-  // LZMA levels above six can require hundreds of MiB of dictionary memory.
-  const lzma = format === '7z' || format === 'tar.xz'
-  const preset = format === 'tar.zst' ? { fast: '1', normal: '4', high: '12' }
-    : { fast: '1', normal: lzma ? '4' : '6', high: lzma ? '6' : '9' }
-  const value = preset[level] || '4'
+  const suffix = format.split('.').pop()
+  const preset = suffix === 'zst' ? { fast: '1', normal: '4', high: '12' }
+    : suffix === 'xz' ? { fast: '1', normal: '4', high: '6' }
+    : { fast: '1', normal: '6', high: '9' }
   const fail = () => { throw new Error('无法生成压缩包，请尝试其他格式或减小文件。') }
-  if (lib.ccall('open_writer', 'number', ['string', 'string'], [format, value])) fail()
+  if (lib.ccall('open_writer', 'number', ['string', 'string'], [format, preset[level] || '4'])) fail()
   const buf = allocate(lib, MiB)
   const total = totalSize(files)
   let done = 0
   for await (const { path, file, bytes: input } of batches(files)) {
     if (lib.ccall('start_file', 'number', ['string', 'number', 'number'],
-      [path, file.size, Math.floor(file.lastModified / 1000)])) fail()
+      [path, file.size, Math.floor((file.lastModified || 0) / 1000)])) fail()
     for (let pos = 0; pos < file.size; pos += MiB) {
-      const bytes = input ? input.subarray(pos, pos + MiB) : new Uint8Array(await file.slice(pos, pos + MiB).arrayBuffer())
+      const bytes = input ? input.subarray(pos, pos + MiB) : new Uint8Array(await readBuffer(file.slice(pos, pos + MiB)))
       lib.HEAPU8.set(bytes, buf)
       if (lib._write_chunk(buf, bytes.length) !== bytes.length) fail()
       done += bytes.length
@@ -150,58 +99,75 @@ async function packOther({ files, format, level }, progress) {
   }
   lib._free(buf)
   if (lib._finish_writer()) fail()
-  return new Blob(chunks, { type: 'application/octet-stream' })
+  return chunks.finish()
 }
 
-async function unpackOther(file, progress) {
-  const lib = await loadEngine()
-  const input = allocate(lib, file.size)
+async function unpackOther({ file, action = 'extract', selected }, progress) {
+  const reader = !canReadSync() ? null : new FileReaderSync()
+  const view = !reader && new Uint8Array(await readBuffer(file))
+  let position = 0
+  const lib = await loadEngine({
+    onRead(bytes, offset) {
+      const end = offset + bytes.length
+      const data = reader ? new Uint8Array(reader.readAsArrayBuffer(file.slice(offset, end))) : view.subarray(offset, end)
+      if (data.length !== bytes.length) throw new Error(invalidSize)
+      bytes.set(data)
+      position = end
+      return 1
+    },
+  })
+  const page = allocate(lib, MiB)
   const buf = allocate(lib, MiB)
-  const out = results()
+  const out = []
+  const names = new Paths()
+  const wanted = selected ? new Set(selected) : null
   const raw = /\.(gz|bz2|xz|zst)$/i.test(file.name) && !/\.tar\.(gz|bz2|xz|zst)$/i.test(file.name)
   const rawName = raw ? file.name.replace(/\.[^.]+$/, '') : ''
   const fail = () => {
     const error = lib.ccall('error_text', 'string', [], [])
-    if (/encrypt|password|passphrase/i.test(error)) throw new Error(compressed)
+    if (/encrypt|password|passphrase/i.test(error)) throw new Error('暂不支持加密的 RAR 文件。')
     throw new Error(broken)
   }
-  lib.HEAPU8.set(new Uint8Array(await file.arrayBuffer()), input)
   try {
-    if (lib._open_reader(input, file.size, Number(raw))) fail()
-    let count = 0
+    if (lib._open_reader(page, MiB, file.size, Number(raw))) fail()
+    let count = 0, total = 0
     for (;;) {
       const type = lib._next_entry()
       if (type === 0) break
       if (++count > MAX_FILES * 3) throw new Error('压缩包内的条目过多。')
-      if (type === -2) throw new Error(compressed)
+      if (type === -2) throw new Error('暂不支持加密的 RAR 文件。')
       if (type < 0) fail()
-      if (type === 3) {
-        out.add(rawName, new Blob())
-        break
-      }
-      if (type !== 1) continue
-      const name = lib.ccall('entry_name', 'string', [], [])
-      const path = safePath(name || rawName)
-      const size = lib._entry_size()
-      out.check(Math.max(0, size))
+      if (type === 2) continue
+      const name = type === 3 ? rawName : lib.ccall('entry_name', 'string', [], []) || rawName
+      const path = names.add(name)
+      const size = type === 3 ? 0 : lib._entry_size()
+      const id = count - 1
+      if (out.length >= MAX_FILES) throw new Error('压缩包内的文件过多。')
+      if (size > MAX_OUTPUT - total) throw new Error(tooLarge)
+      const chunks = new Chunks()
       let length = 0
-      const chunks = []
-      progress(0, 0, path)
-      for (;;) {
-        const n = lib._read_chunk(buf, MiB)
-        if (n < 0) fail()
-        if (!n) break
-        length += n
-        out.check(length)
-        chunks.push(lib.HEAPU8.slice(buf, buf + n))
+      const take = !wanted || wanted.has(id)
+      if (type === 1) {
+        for (;;) {
+          const n = lib._read_chunk(buf, MiB)
+          if (n < 0) fail()
+          if (!n) break
+          total += n
+          length += n
+          if (total > MAX_OUTPUT) throw new Error(tooLarge)
+          if (take && action === 'extract') chunks.push(lib.HEAPU8.subarray(buf, buf + n))
+          progress(position, file.size, path)
+        }
+        if (size >= 0 && length !== size) throw new Error(invalidSize)
       }
-      if (size >= 0 && length !== size) throw new Error(invalidSize)
-      out.add(path, new Blob(chunks))
+      if (take) out.push({ id, path, size: length, ...(action === 'extract' && { file: chunks.finish() }) })
+      if (type === 3) break
     }
-    return out.finish()
+    if (!out.length) throw new Error('没有可提取的普通文件。')
+    return out
   } finally {
     lib._close_reader()
-    lib._free(input)
+    lib._free(page)
     lib._free(buf)
   }
 }
@@ -209,10 +175,15 @@ async function unpackOther(file, progress) {
 export async function pack(task, progress = () => {}) {
   const { files, format } = task
   if (!files?.length || !formats.includes(format)) throw new Error('请先选择文件和压缩格式。')
-  if (format === 'gz' && files.length !== 1) throw new Error('GZ 仅支持单个文件，多文件请选择 TAR.GZ。')
+  if (rawFormats.includes(format) && files.length !== 1) throw new Error('单文件格式只能压缩一个文件。')
   checkInput(files.length, totalSize(files))
-  for (const item of files) item.path = safePath(item.path)
-  if (task.password && format !== 'zip') throw new Error('只有 ZIP 支持设置压缩密码。')
+  const names = new Paths()
+  for (const item of files) item.path = names.add(safePath(item.path))
+  if (task.password && !['zip', '7z'].includes(format)) throw new Error('只有 ZIP 和 7Z 支持设置密码。')
+  if (format === '7z' || (format === 'zip' && task.zipMethod)) {
+    const { createSeven } = await import('./seven/index.js')
+    return createSeven(task, progress)
+  }
   if (task.password) return packEncryptedZip(task, progress)
   if (format === 'zip' || format === 'gz') {
     const { packDeflate } = await import('./zip.js')
@@ -223,9 +194,18 @@ export async function pack(task, progress = () => {}) {
 
 export async function unpack(task, progress = () => {}) {
   const { file } = task
-  checkInput(1, file.size)
+  checkInput(1, file.size, true)
   if (!file.size) throw new Error('所选文件为空，请选择有效的压缩包。')
-  const bytes = new Uint8Array(await file.slice(0, 4).arrayBuffer())
-  return (bytes[0] === 80 && bytes[1] === 75) || /\.zip$/i.test(file.name)
-    ? unpackZip(task, progress) : unpackOther(file, progress)
+  const head = new Uint8Array(await readBuffer(file.slice(0, 6)))
+  const tag = String.fromCharCode(...head)
+  const ext = file.name.toLowerCase().split('.').pop()
+  const handler = tag.startsWith('PK') ? 'zip' : tag.startsWith('7z') ? '7z'
+    : tag.startsWith('MSCF') ? 'cab' : tag.startsWith('!<arch') ? 'ar'
+    : ['zip','jar','zipx','apk'].includes(ext) ? 'zip'
+    : ['7z','cab','iso','ar','deb','cpio'].includes(ext) ? ext : null
+  if (handler) {
+    const { readSeven } = await import('./seven/index.js')
+    return readSeven({ ...task, handler }, progress)
+  }
+  return unpackOther(task, progress)
 }

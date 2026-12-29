@@ -1,7 +1,9 @@
+import { usePageReader } from './engine/reader.js'
 import { pack, unpack } from './engine/codec.js'
 
 // Each job runs in a fresh worker. Terminating it also releases the WebAssembly heap.
-self.onmessage = async ({ data }) => {
+self.onmessage = async ({ data, ports }) => {
+  if (ports.length) return usePageReader(ports[0])
   let last = -Infinity
   function progress(done, total, path) {
     const now = performance.now()
@@ -11,7 +13,8 @@ self.onmessage = async ({ data }) => {
     postMessage({ type: 'progress', percent, path })
   }
   try {
-    const run = data.mode === 'pack' ? pack : unpack
+    const run = data.mode === 'checksum' ? (await import('./engine/seven/index.js')).checksumFile
+      : data.mode === 'pack' ? pack : unpack
     const result = await run(data, progress)
     postMessage({ type: 'done', result })
   } catch (error) {

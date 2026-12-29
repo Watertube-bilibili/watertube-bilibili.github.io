@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { gunzipSync } from 'node:zlib'
 import { pack, unpack } from '../engine/codec.js'
-import { MAX_INPUT, Paths, checkInput, formats, safePath } from '../files.js'
+import { MAX_INPUT, Paths, checkInput, formats, rawFormats, safePath } from '../files.js'
 
 const text = '我叫水管同学。Web Zip!\n'.repeat(100)
 const input = [
@@ -14,12 +14,12 @@ const archive = (blob, suffix) => new File([blob], '测试.' + suffix)
 
 for (const format of formats) {
   test(format + ' round trip', async () => {
-    const files = format === 'gz' ? input.slice(0, 1) : input
+    const files = rawFormats.includes(format) ? input.slice(0, 1) : input
     const bytes = await pack({ files, format, level: 'normal' })
     const results = await unpack({ file: archive(bytes, format) })
     assert.equal(results.length, files.length)
     for (const item of files) {
-      const path = format === 'gz' ? '测试' : item.path
+      const path = rawFormats.includes(format) ? '测试' : item.path
       const result = results.find(entry => entry.path === path)
       assert.ok(result, path)
       assert.deepEqual(await result.file.bytes(), await item.file.bytes())

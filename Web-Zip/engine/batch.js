@@ -1,3 +1,4 @@
+import { readBuffer } from './reader.js'
 // Coalesce the reads of small files while limiting the number of outstanding reads.
 // Both ZIP and solid archive writers consume the original file order.
 export async function* batches(files) {
@@ -12,7 +13,7 @@ export async function* batches(files) {
       yield files[i++]
     } else {
       const batch = files.slice(start, i)
-      const buffers = await Promise.all(batch.map(item => item.file.arrayBuffer()))
+      const buffers = await Promise.all(batch.map(item => readBuffer(item.file)))
       for (const [index, item] of batch.entries()) yield { ...item, bytes: new Uint8Array(buffers[index]) }
     }
   }

@@ -54,5 +54,5 @@ fi
 emcc -O2 "$src/archive.c" $CPPFLAGS $LDFLAGS -larchive -lzstd -llzma -lbz2 -lz \
   -sMODULARIZE -sEXPORT_ES6 -sALLOW_MEMORY_GROWTH -sMAXIMUM_MEMORY=1024MB \
   -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=ccall,UTF8ToString,HEAPU8 \
-  -sENVIRONMENT=worker,node -sDYNAMIC_EXECUTION=0 -sFILESYSTEM=1 -o "$src/../vendor/archive.js"
+  -sENVIRONMENT=worker,node -sDYNAMIC_EXECUTION=0 -sFILESYSTEM=0 -o "$src/../vendor/archive.js"
 chmod 644 "$src/../vendor/archive.wasm"
